@@ -1,0 +1,29 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "Local telemetry and control for a single-operator cybersecurity feasibility pilot",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test server.test.js",
+    "start": "node server.js",
+    "check": "node --check server.js && node --check database.js && node --check ../frontend/extension/background.js && node --check ../frontend/extension/popup.js && node --check ../frontend/extension/content_script.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "cheerio": "^1.2.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "sqlite3": "^6.0.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true
+  }
+}

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilot telemetry dashboard</title>
+<style>
+:root { --primary:#206899; --text:#243447; --surface:#fff; --background:#f4f7f6; --border:#64748b; --danger:#a12622; --success:#22653b; scrollbar-color:var(--border) var(--background); scrollbar-width:auto; }
+* { box-sizing:border-box; } body { margin:0; padding:28px 20px; font:15px/1.5 system-ui,sans-serif; color:var(--text); background:var(--background); }
+main { max-width:1120px; margin:auto; } h1 { font-size:28px; line-height:1.2; margin:0 0 8px; } h2 { font-size:21px; margin:0 0 8px; } h3 { font-size:16px; margin:0 0 6px; } p { margin:8px 0 16px; }
+header { margin-bottom:24px; } .header-row { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px 24px; } #ai-mode { font-size:13px; margin:0; font-weight:600; } #connection-state { font-size:13px; }
+.panel { margin:16px 0; padding:22px; border:1px solid #d1d5db; background:var(--surface); border-radius:8px; }
+summary { cursor:pointer; font-weight:600; padding:8px 0; } summary:hover { color:var(--primary); } summary:active { color:#123c59; } .panel>summary { font-size:20px; padding:0; } .panel[open]>summary { margin-bottom:18px; } summary small { font-size:13px; font-weight:400; margin-left:12px; }
+.subsection { margin:20px 0; border-top:1px solid #d1d5db; padding-top:8px; } .subsection[open]>summary { margin-bottom:12px; }
+label { display:block; font-weight:600; margin:8px 0 6px; } input,select,textarea,button { font:inherit; border:1px solid var(--border); border-radius:4px; padding:9px 10px; }
+input,select,textarea { width:100%; min-height:42px; background:var(--surface); color:var(--text); } textarea { resize:none; min-height:100px; }
+button { cursor:pointer; background:var(--primary); color:white; min-height:42px; font-weight:600; } button:hover:not(:disabled) { background:#174e74; } button:active:not(:disabled) { background:#123c59; }
+button.secondary { background:var(--surface); color:var(--text); } button.secondary:hover:not(:disabled) { background:#e3edf4; } button.secondary:active:not(:disabled) { background:#c6dce9; }
+button:disabled { opacity:.55; cursor:default; } :focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; } .base-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .row { display:flex; align-items:end; flex-wrap:wrap; gap:12px; } .row>div { flex:1; min-width:160px; }
+fieldset { border:1px solid #d1d5db; border-radius:4px; padding:12px; min-width:0; } legend { font-weight:600; }
+small,.muted { color:#475569; } small { font-size:13px; } #status { min-height:24px; margin-bottom:0; overflow-wrap:anywhere; } .error { color:var(--danger); } #session-form-feedback { min-height:24px; overflow-wrap:anywhere; }
+#plan-summary { padding:10px 12px; background:var(--background); border-left:3px solid var(--primary); }
+#session-context { margin:14px 0; } #block-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:1px solid #d1d5db; border-bottom:1px solid #d1d5db; margin:16px 0; } #block-summary>div { padding:14px; } #block-summary>div+div { border-left:1px solid #d1d5db; } #block-summary p { margin:4px 0; }
+#metric-summary { overflow-wrap:anywhere; } #metric-values { margin:12px 0; padding-left:20px; } #last-updated { font-size:13px; min-height:20px; }
+.table-wrap { overflow:auto; min-height:160px; scrollbar-gutter:stable; } table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:14px; } caption { text-align:left; padding:10px 0; color:#475569; } th,td { text-align:left; border-bottom:1px solid #d1d5db; padding:12px 10px; vertical-align:top; } th { background:#e3edf4; white-space:nowrap; } td { min-width:70px; max-width:270px; overflow-wrap:anywhere; } tr:hover { background:var(--background); } .attempt-id { font-family:ui-monospace,monospace; white-space:nowrap; } .challenge-cell { min-width:190px; } td small { display:block; } .attempt-details { min-width:160px; } .attempt-details p { margin:6px 0; } .attempt-details code { font-size:12px; }
+#data-acknowledged { width:auto; min-height:0; margin-right:6px; } .checkbox { font-weight:400; margin-top:20px; } [hidden] { display:none!important; } code { font-family:ui-monospace,monospace; }
+::-webkit-scrollbar { width:12px; height:12px; } ::-webkit-scrollbar-track { background:var(--background); } ::-webkit-scrollbar-thumb { background:var(--border); border:2px solid var(--background); border-radius:6px; } ::-webkit-scrollbar-thumb:hover { background:#475569; } ::-webkit-scrollbar-thumb:active { background:var(--text); }
+@media(max-width:760px) { body { padding:16px 12px; } .panel { padding:16px; } .grid,.base-fields { grid-template-columns:1fr; } h1 { font-size:24px; } summary small { display:block; margin:4px 0 0; } #block-summary { grid-template-columns:1fr; } #block-summary>div+div { border-left:0; border-top:1px solid #d1d5db; } }
+@media(forced-colors:active) { :root { scrollbar-color:auto; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="header-row"><h1>Pilot telemetry dashboard</h1><p id="ai-mode" role="status">Checking AI mode…</p></div>
+  <p class="muted">Manual baseline → AI-assisted tasks → Unassisted retention</p>
+  <p id="connection-state" class="muted">Checking backend and target…</p>
+  <p id="status" role="status" aria-live="polite">Loading sessions…</p>
+</header>
+<details id="pairing-section" class="panel" open>
+  <summary>Connect the Chrome extension <small>Copy the code into the extension popup</small></summary>
+  <p class="muted">The pairing code changes when the backend restarts. Pair again after restarting Chrome.</p>
+  <label for="pair-code">Pairing code</label>
+  <div class="row"><div><input id="pair-code" type="password" readonly autocomplete="off"></div><button id="show-code" class="secondary" type="button" disabled aria-pressed="false">Show code</button><button id="copy-code" type="button" disabled>Copy code</button></div>
+</details>
+<details id="setup-section" class="panel" open>
+  <summary>Create a session <small>Rehearse the workflow or register a study</small></summary>
+  <p id="setup-help" class="muted">Start with a rehearsal. Choose challenges in the extension; a task plan is optional.</p>
+  <form id="session-form" novalidate>
+    <div class="grid base-fields">
+      <div><label for="participant-id">Participant pseudonym</label><input id="participant-id" maxlength="80" autocomplete="off" aria-describedby="participant-help session-form-feedback"><small id="participant-help">Use a code, not a real name.</small></div>
+      <div><label for="run-type">Run type</label><select id="run-type"><option value="rehearsal">Rehearsal · excluded from study metrics</option><option value="study">Registered study</option></select></div>
+      <div><label for="timeout">Task limit (minutes)</label><input id="timeout" type="number" min="0.5" max="120" step="0.5" value="15" aria-describedby="session-form-feedback"></div>
+      <div><label for="navigation-policy">Challenge navigation</label><select id="navigation-policy" aria-describedby="navigation-help"><option value="disabled">Manual navigation</option><option value="optional">Optional page links in all blocks</option></select><small id="navigation-help">Fixed when saved. Links reveal an entry page; studies must match link availability in A, B, and C.</small></div>
+    </div>
+    <details id="protocol-settings" class="subsection">
+      <summary>Protocol settings <small>Interval, permitted tools, and prior experience</small></summary>
+      <label for="retention">Minimum B-to-C interval (hours)</label><input id="retention" type="number" min="0" max="720" step="0.5" value="24" aria-describedby="interval-help session-form-feedback"><small id="interval-help">The interval is enforced for registered studies. Rehearsals can explore all blocks.</small>
+      <label for="session-notes">Permitted tools, prior experience, and protocol notes</label>
+      <textarea style="resize: none" id="session-notes" maxlength="2000" aria-describedby="notes-help session-form-feedback"></textarea>
+      <small id="notes-help">For a study, record allowed tools, prior Juice Shop exposure, solution access, and the reason for the interval. AI hints are allowed only in B. The supplied solution guide is not sent to the AI.</small>
+    </details>
+    <details id="task-plan-settings" class="subsection">
+      <summary><span id="plan-title">Optional task plan</span> <small id="plan-count">Choose challenges later in the extension</small></summary>
+      <label for="task-count">Tasks per block</label><select id="task-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select>
+      <p id="plan-summary" role="status" aria-live="polite" tabindex="-1"></p>
+      <div id="task-plan" class="grid"></div>
+      <p><small>Every study slot must be filled. Challenges must be distinct across blocks, with matching category/difficulty distributions. Difficulty is a coarse matching aid.</small></p>
+    </details>
+    <label class="checkbox"><input id="data-acknowledged" type="checkbox" aria-describedby="session-form-feedback"> I understand that prompts, AI responses, bounded page context, and task telemetry are stored locally. Prompts/context are sent to Gemini only in live AI mode. I will keep real personal data out of the study.</label>
+    <p id="session-form-feedback" role="status" aria-live="polite"></p>
+    <button id="create-session" type="submit">Create rehearsal</button>
+  </form>
+</details>
+<section id="results-section" class="panel" aria-labelledby="results-title">
+  <h2 id="results-title" tabindex="-1">Session overview</h2>
+  <div class="row"><div><label for="session-select">Session</label><select id="session-select"></select></div><div><label for="filter-block">Block</label><select id="filter-block"><option value="ALL">All blocks</option><option value="A">A · Manual baseline</option><option value="B">B · AI-assisted</option><option value="C">C · Retention</option></select></div><button id="refresh" class="secondary" type="button" disabled>Refresh results</button></div>
+  <p id="session-context"></p>
+  <div id="block-summary"></div>
+  <p id="metric-summary">Select a session.</p><ul id="metric-values" hidden></ul>
+  <details id="metric-definitions" class="subsection"><summary>How to interpret these results</summary><p>Elapsed time is not proof of success. Completed counts include solved, timed-out, and abandoned attempts with no observation gaps. Invalidated or uncertain attempts are excluded. Active attempts are not completed.</p><p>HAPG compares median verified solve times; HSR compares success rates in C and A. These are exploratory summaries, not causal evidence. AI-panel copied characters measure copying, not applied output or ADR.</p></details>
+  <p id="last-updated" class="muted">Refresh to see newly started attempts. Visible active attempts update every 5 seconds.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Attempt results, scroll horizontally for all columns">
+    <table id="analytics-table"><caption>One row per recorded attempt.</caption>
+      <thead><tr><th scope="col">Attempt</th><th scope="col">Challenge</th><th scope="col">Block</th><th scope="col">Outcome</th><th scope="col">Elapsed (s)</th><th scope="col">AI requests / timely responses</th><th scope="col">Details</th></tr></thead>
+      <tbody id="attempt-rows"><tr><td colspan="7">No session selected.</td></tr></tbody>
+    </table>
+  </div>
+  <p id="page-summary" role="status"></p>
+  <div class="row"><button id="previous" class="secondary" type="button" disabled>Previous page</button><button id="next" class="secondary" type="button" disabled>Next page</button><button id="download-csv" type="button" disabled>Download session CSV</button><button id="download-audit" class="secondary" type="button" disabled>Download full audit JSON</button></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let challenges=[], sessions=[], data=null, page=1, resultRevision=0, saving=false, resultFetching=0, sessionDraft=JSON.parse(sessionStorage.getItem('sessionDraft')||'null');
+const params=new URLSearchParams(location.search);
+$('filter-block').value=['A','B','C'].includes(params.get('block'))?params.get('block'):'ALL';
+page=Math.max(1,Number(params.get('page'))||1);
+function status(message,error=false) { $('status').textContent=message; $('status').classList.toggle('error',error); }
+async function api(path,options={}) {
+  const response=await fetch(path,{ ...options,headers:{'Content-Type':'application/json'},signal:options.signal||AbortSignal.timeout(15000) });
+  const body=await response.json();
+  if (!response.ok) throw Object.assign(new Error(body.error||`Backend returned ${response.status}.`), { field: body.field });
+  return body;
+}
+function option(value,label) { const e=document.createElement('option'); e.value=value;e.textContent=label;return e; }
+const blockLabels={A:'Manual baseline',B:'AI-assisted',C:'Retention'};
+function focusField(field) {
+  for(let parent=field.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
+  field.focus();
+}
+function formStatus(message,error=false) { $('session-form-feedback').textContent=message;$('session-form-feedback').classList.toggle('error',error); }
+function runType() {
+  const study=$('run-type').value==='study';
+  $('protocol-settings').open=study;$('task-plan-settings').open=study;
+  $('plan-title').textContent=study?'Registered task plan':'Optional task plan';
+  $('setup-help').textContent=study?'Register distinct, matched challenges for A, B, and C. Protocol settings and the plan are fixed when saved.':'Start with a rehearsal. Choose challenges in the extension; a task plan is optional.';
+  $('create-session').textContent=study?'Save registered study':'Create rehearsal';updatePlan();
+}
+function planControls() {
+  const previous={}; document.querySelectorAll('[data-block]').forEach(e=>previous[e.id]=e.value);
+  $('task-plan').replaceChildren();
+  for(const block of ['A','B','C']) {
+    const group=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=`${block} · ${blockLabels[block]}`;group.append(legend);
+    for(let i=0;i<Number($('task-count').value);i++) {
+      const select=document.createElement('select'),label=document.createElement('label');select.id=`plan-${block}-${i}`;select.dataset.block=block;label.htmlFor=select.id;label.textContent=`Challenge ${i+1}`;select.append(option('','Select a challenge'));
+      for(const category of [...new Set(challenges.map(c=>c.category))].sort()) {
+        const options=document.createElement('optgroup');options.label=category;
+        for(const c of challenges.filter(c=>c.category===category))options.append(option(c.key,`${c.name} · difficulty ${c.difficulty}${c.navigation_available?' · page link':''}`));select.append(options);
+      }
+      select.value=previous[select.id]||'';select.addEventListener('change',updatePlan);group.append(label,select);
+    }
+    $('task-plan').append(group);
+  }
+  updatePlan();
+}
+function updatePlan() {
+  const fields=[...document.querySelectorAll('[data-block]')],selected=fields.filter(e=>e.value);
+  for(const field of fields)for(const entry of field.options)entry.disabled=!!entry.value&&entry.value!==field.value&&selected.some(e=>e!==field&&e.value===entry.value);
+  const plan={A:[],B:[],C:[]};selected.forEach(e=>plan[e.dataset.block].push(e.value));
+  const count=Number($('task-count').value),complete=Object.values(plan).every(keys=>keys.length===count),distinct=new Set(selected.map(e=>e.value)).size===selected.length;
+  const profile=(block,links=false)=>plan[block].map(key=>challenges.find(c=>c.key===key)).filter(Boolean).map(c=>`${c.category}:${c.difficulty}${links?':'+!!c.navigation_available:''}`).sort().join('|');
+  const matched=profile('A')===profile('B')&&profile('A')===profile('C'),links=$('navigation-policy').value==='optional',matchedLinks=profile('A',true)===profile('B',true)&&profile('A',true)===profile('C',true);
+  const counts=['A','B','C'].map(b=>`${b}: ${plan[b].length}/${count}`).join(' · ');
+  let message=!selected.length&&$('run-type').value==='rehearsal'?'No plan selected. Choose challenges in the extension.':`${counts}. ${distinct?'Challenges are distinct.':'A challenge is repeated.'} ${complete?(matched?'Category and difficulty match.':'Category/difficulty distributions do not match.'):'Fill every study slot to check matching.'}${complete&&links?(matchedLinks?' Page-link availability matches.':' Page-link availability does not match.'):''}`;
+  $('plan-summary').textContent=message;$('plan-summary').classList.toggle('error',!distinct||(complete&&(!matched||(links&&!matchedLinks))));
+  $('plan-count').textContent=selected.length?`${selected.length} challenges selected`:$('run-type').value==='study'?'All slots required':'Choose challenges later in the extension';
+  return {plan,complete,distinct,matched,matchedLinks};
+}
+function urlState() {
+  const p=new URLSearchParams(); if($('session-select').value)p.set('session', $('session-select').value);
+  if($('filter-block').value!=='ALL')p.set('block',$('filter-block').value);
+  if(page>1)p.set('page',page);
+  history.replaceState(null,'',`${location.pathname}${p.size?'?'+p:''}`);
+}
+function render() {
+  const block=$('filter-block').value,rows=(data?.attempts||[]).filter(a=>block==='ALL'||a.block_id===block);
+  const pages=Math.max(1,Math.ceil(rows.length/25));page=Math.min(Math.max(1,page),pages);
+  const tbody=$('attempt-rows'),opened=new Set([...tbody.querySelectorAll('details[open]')].map(e=>e.dataset.attempt));tbody.replaceChildren();
+  const outcomeLabels={active:'In progress',solved:'Verified solved',timeout:'Timed out',abandoned:'Abandoned',invalidated:'Invalidated'};
+  for(const a of rows.slice((page-1)*25,page*25)) {
+    const row=document.createElement('tr');
+    for(const value of [a.id.slice(0,8),a.challenge_snapshot.name,a.block_id,outcomeLabels[a.outcome]||a.outcome,a.duration_seconds===null?'In progress':a.duration_seconds.toFixed(1),`${a.ai_requests} / ${a.ai_successes}`]) {const cell=document.createElement('td');cell.textContent=value;row.append(cell);}
+    row.cells[0].className='attempt-id';row.cells[0].title=a.id;row.cells[1].className='challenge-cell';
+    const subtitle=document.createElement('small');subtitle.textContent=`${a.challenge_snapshot.category} · difficulty ${a.challenge_snapshot.difficulty}`;row.cells[1].append(subtitle);
+    if(a.uncertain) {const warning=document.createElement('small');warning.className='error';warning.textContent='Excluded · observation interrupted';row.cells[3].append(warning);}
+    const cell=document.createElement('td'),details=document.createElement('details'),summary=document.createElement('summary');details.className='attempt-details';details.dataset.attempt=a.id;details.open=opened.has(a.id);summary.textContent='View details';details.append(summary);
+    for(const value of [`Attempt: ${a.id}`,`AI-panel copied characters: ${a.ai_copied_characters}`,`Page-link requests: ${a.navigation_aid_requests}`,`Familiarity: ${a.familiarity}`,`Reason: ${a.reason||'None'}`,`Notes: ${a.notes||'None'}`]) {const paragraph=document.createElement('p');paragraph.textContent=value;details.append(paragraph);}
+    cell.append(details);row.append(cell);tbody.append(row);
+  }
+  if(!rows.length) {const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;cell.textContent=data?'No attempts in this session/block. Start an attempt from the extension.':'Select a session to view attempts.';row.append(cell);tbody.append(row);}
+  $('page-summary').textContent=`${rows.length} ${rows.length===1?'attempt':'attempts'} · page ${page} of ${pages}`;$('previous').disabled=page===1;$('next').disabled=page===pages;$('download-csv').disabled=!data;
+  $('block-summary').replaceChildren();$('metric-values').replaceChildren();$('metric-values').hidden=true;
+  if(data) {
+    const {metadata:meta}=data.session,b=data.blocks,m=data.metrics;
+    $('session-context').textContent=`${data.session.participant_id} · ${meta.ai_mode==='demo'?'Demo rehearsal':meta.run_type||'Legacy'} · session ${data.session.id} · Navigation: ${(meta.navigation_policy??(meta.run_type==='rehearsal'?'optional':'disabled'))==='optional'?'optional page links':'manual'}`;
+    for(const block of ['A','B','C']) {
+      const group=document.createElement('div'),heading=document.createElement('h3'),counts=document.createElement('p'),extra=document.createElement('small');heading.textContent=`${block} · ${blockLabels[block]}`;counts.textContent=`${b[block].solved} verified solved / ${b[block].completed} valid completed`;
+      const attempts=data.attempts.filter(a=>a.block_id===block),excluded=attempts.filter(a=>a.uncertain||a.outcome==='invalidated').length;extra.textContent=`${b[block].planned} planned · ${attempts.filter(a=>a.outcome==='active').length} active · ${excluded} excluded or uncertain`;group.append(heading,counts,extra);$('block-summary').append(group);
+    }
+    $('metric-summary').textContent=meta.run_type==='rehearsal'?'Study comparison metrics are unavailable for rehearsals. These records help you check the workflow.':meta.run_type!=='study'?'Legacy records are excluded from study comparison metrics.':m.eligible?m.note:'Study comparison metrics are unavailable until the registered plan is complete with valid attempts. Check active, excluded, or missing attempts.';
+    if(meta.run_type==='study') {
+      const percent=n=>n===null?'Unavailable':`${(100*n).toFixed(1)}%`;
+      const values=[`B-to-C interval: ${m.actual_retention_hours===null?'Not yet observed':m.actual_retention_hours.toFixed(2)+' hours'}`];
+      if(m.eligible)values.unshift(`HAPG · relative solve-time difference: ${m.hapg_time_percent===null?'Unavailable':m.hapg_time_percent.toFixed(1)+'%'}`,`HSR · success-rate ratio C/A: ${m.hsr_success_ratio===null?'Unavailable':m.hsr_success_ratio.toFixed(3)}`,`AI assistance frequency: ${percent(m.ai_assistance_frequency)}`);
+      for(const text of values) {const item=document.createElement('li');item.textContent=text;$('metric-values').append(item);}$('metric-values').hidden=false;
+    }
+  } else {$('session-context').textContent='';$('metric-summary').textContent='Select a session.';}
+  urlState();
+}
+async function loadResults(quiet=false) {
+  if(quiet&&resultFetching)return;
+  const revision=++resultRevision,session=$('session-select').value;
+  if(!session){data=null;render();return;}
+  if(!quiet){data=null;render();status('Loading results…');}
+  resultFetching++;
+  try {
+    const next=await api(`/api/results?session_id=${encodeURIComponent(session)}`);if(revision!==resultRevision)return;
+    data=next;render();$('last-updated').textContent=`Last updated ${new Date().toLocaleTimeString()}. ${data.attempts.some(a=>a.outcome==='active')?'Updates every 5 seconds while this page is visible.':'Refresh to see newly started attempts.'}`;if(!quiet)status('Results loaded.');
+  } catch(error){if(revision===resultRevision){status(`${error.message}${quiet?' Showing the last loaded results.':''}`,true);$('last-updated').textContent='Refresh failed. Results may be out of date.';}}finally{resultFetching--;}
+}
+async function loadSessions(selected) {
+  sessions=await api('/api/sessions');const prior=selected||$('session-select').value||params.get('session');
+  $('session-select').replaceChildren(option('','Select a session'));sessions.forEach(s=>$('session-select').append(option(s.id,`${s.participant_id} · ${s.metadata.ai_mode==='demo'?'Demo rehearsal':s.metadata.run_type||'legacy'} · session ${s.id}`)));
+  $('session-select').value=sessions.some(s=>String(s.id)===String(prior))?prior:String(sessions[0]?.id||'');
+  if(sessions.length)document.querySelector('main').insertBefore($('results-section'),$('pairing-section'));
+  await loadResults();
+}
+$('task-count').addEventListener('change',planControls);
+$('run-type').addEventListener('change',runType);$('navigation-policy').addEventListener('change',updatePlan);
+$('session-select').addEventListener('change',()=>{page=1;loadResults();});
+$('filter-block').addEventListener('change',()=>{page=1;render();});
+$('previous').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
+$('refresh').addEventListener('click',async()=>{ $('refresh').disabled=true;try{await loadSessions();}catch(e){status(e.message,true);}finally{$('refresh').disabled=false;} });
+$('show-code').addEventListener('click',()=>{const show=$('pair-code').type==='password';$('pair-code').type=show?'text':'password';$('show-code').textContent=show?'Hide code':'Show code';$('show-code').setAttribute('aria-pressed',String(show));});
+$('copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('pair-code').value);status('Pairing code copied. Paste it into the extension popup.');}catch(_e){status('Clipboard unavailable. Show and select the pairing code to copy it.',true);}});
+$('session-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(saving)return;
+  document.querySelectorAll('#task-plan [aria-invalid]').forEach(e=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby');});
+  const participant=$('participant-id').value.trim();
+  if(!participant){$('participant-id').setAttribute('aria-invalid','true');focusField($('participant-id'));formStatus('Enter a participant pseudonym.',true);return;}
+  $('participant-id').removeAttribute('aria-invalid');
+  if(!$('data-acknowledged').checked){focusField($('data-acknowledged'));formStatus('Acknowledge how study data is recorded before saving.',true);return;}
+  const {plan,complete,matched,matchedLinks}=updatePlan();
+  if($('run-type').value==='study'&&!complete){formStatus('Fill every planned challenge slot for a study session.',true);focusField(document.querySelector('[data-block]:has(option:checked[value=""])'));return;}
+  if($('run-type').value==='study'&&(!matched||($('navigation-policy').value==='optional'&&!matchedLinks))){formStatus('Match category, difficulty, and enabled page-link availability across A, B, and C before saving.',true);focusField($('plan-summary'));return;}
+  const body={participant_id:participant,run_type:$('run-type').value,timeout_seconds:Number($('timeout').value)*60,retention_hours:Number($('retention').value),notes:$('session-notes').value,task_plan:plan,data_acknowledged:true,navigation_policy:$('navigation-policy').value};
+  const fingerprint=JSON.stringify(body);if(!sessionDraft||sessionDraft.fingerprint!==fingerprint)sessionDraft={fingerprint,id:crypto.randomUUID()};
+  sessionStorage.setItem('sessionDraft',JSON.stringify(sessionDraft));body.request_id=sessionDraft.id;saving=true;$('create-session').disabled=true;formStatus('Saving session…');
+  try {
+    const created=await api('/api/sessions',{method:'POST',body:JSON.stringify(body)});sessionDraft=null;sessionStorage.removeItem('sessionDraft');
+    $('setup-section').open=false;$('pairing-section').open=false;
+    try {await loadSessions(String(created.session_id));status(`Session ${created.session_id} saved. Select it in the extension popup.`);$('results-title').focus();}
+    catch(error){status(`Session ${created.session_id} was saved, but results could not load. Refresh results. ${error.message}`,true);}
+  }
+  catch(error){formStatus(error.message,true);const field=/^plan-[ABC]-\d+$/.test(error.field||'')?$(error.field):null;if(field){field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','session-form-feedback');focusField(field);}}finally{saving=false;$('create-session').disabled=false;}
+});
+async function download(path,name) {
+  const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
+  if(!response.ok){const body=await response.json();throw new Error(body.error||'Export failed.');}
+  const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Export prepared. Store research exports outside Git.');
+}
+$('download-csv').addEventListener('click',async()=>{try{await download(`/api/export?format=csv&session_id=${encodeURIComponent($('session-select').value)}`,'pilot-attempts.csv');}catch(e){status(e.message,true);}});
+$('download-audit').addEventListener('click',async()=>{try{await download('/api/export','pilot-audit.json');}catch(e){status(e.message,true);}});
+async function init() {
+  const health=await api('/api/health');$('ai-mode').textContent=health.ai_mode==='demo'?'Demo AI · rehearsal only':`Live AI · ${health.model}`;$('connection-state').textContent='Backend connected · checking target catalogue…';
+  if(health.ai_mode==='demo')$('run-type').querySelector('option[value=study]').disabled=true;
+  const pairing=await api('/api/pairing');$('pair-code').value=pairing.token;challenges=(await api('/api/challenges')).challenges;$('connection-state').textContent='Backend connected · target catalogue loaded';
+  planControls();runType();await loadSessions();$('setup-section').open=$('pairing-section').open=!sessions.length;
+  status(sessions.length?'Ready. Review this session or create another.':'Ready. Start with a rehearsal session.');
+}
+setInterval(()=>{
+  const table=$('attempt-rows');
+  if(!document.hidden&&data?.attempts.some(a=>a.outcome==='active')&&!table.contains(document.activeElement)&&!table.querySelector('details[open]')&&!document.getSelection()?.toString())loadResults(true);
+},5000);
+// Action buttons stay disabled until the handlers above have been connected.
+document.querySelectorAll('button[type=button]').forEach(button=>button.disabled=false);
+render();
+init().catch(error=>status(`${error.message} Check the backend and Juice Shop, then reload this page.`,true));
+</script>
+</body>
+</html>

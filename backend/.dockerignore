@@ -1,0 +1,7 @@
+*
+!package.json
+!package-lock.json
+!server.js
+!database.js
+!public/
+!public/dashboard.html

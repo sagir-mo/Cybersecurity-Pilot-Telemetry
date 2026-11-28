@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pilot controller</title>
+  <link rel="stylesheet" href="content_styles.css">
+  <style>
+    :root { --primary:#206899; --text:#243447; --border:#64748b; --danger:#a12622; scrollbar-color:var(--border) #f4f7f6; scrollbar-width:auto; }
+    body { font:14px/1.5 system-ui,sans-serif; width:360px; margin:0; padding:18px; box-sizing:border-box; color:var(--text); background:#f4f7f6; }
+    h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 12px; } a { color:var(--primary); } a:hover { color:#174e74; } a:active { color:#123c59; }
+    label { display:block; margin:12px 0 6px; font-weight:600; } input,select,textarea,button { box-sizing:border-box; width:100%; padding:9px 10px; font:inherit; border:1px solid var(--border); border-radius:4px; min-height:40px; background:#fff; color:var(--text); }
+    textarea { resize:none; min-height:72px; } button { margin-top:10px; background:var(--primary); color:#fff; cursor:pointer; font-weight:600; } button:hover:not(:disabled) { background:#174e74; } button:active:not(:disabled) { background:#123c59; }
+    button.secondary { background:#fff; color:var(--text); } button.secondary:hover:not(:disabled) { background:#e3edf4; } button.secondary:active:not(:disabled) { background:#c6dce9; } button.danger { color:var(--danger); border-color:var(--danger); background:#fff; } button.danger:hover:not(:disabled) { background:#f4f7f6; } button.danger:active:not(:disabled) { background:#e3edf4; }
+    button:disabled { opacity:.55; cursor:default; } :focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+    .inline { display:flex; align-items:end; gap:8px; } .inline input,.inline select { min-width:0; flex:1; } .inline button { width:auto; white-space:nowrap; margin:0; }
+    small { display:block; font-size:13px; color:#475569; } #status { min-height:24px; overflow-wrap:anywhere; } #status.error { color:var(--danger); } [hidden] { display:none !important; }
+    #active-summary { border-left:3px solid var(--primary); padding:10px 12px; background:#fff; overflow-wrap:anywhere; margin:0 0 8px; } #active-time { margin:8px 0 12px; font-variant-numeric:tabular-nums; }
+    details { border-top:1px solid #d1d5db; margin-top:16px; padding-top:8px; } summary { padding:6px 0; cursor:pointer; font-weight:600; } summary:hover { color:var(--primary); } summary:active { color:#123c59; }
+    #queue-status,#copy-sync-status { margin:8px 0; font-size:13px; } #pair-form,#controller { margin-top:16px; } #navigation-help { margin:8px 0; }
+    ::-webkit-scrollbar { width:12px; height:12px; } ::-webkit-scrollbar-track { background:#f4f7f6; } ::-webkit-scrollbar-thumb { background:var(--border); border:2px solid #f4f7f6; border-radius:6px; } ::-webkit-scrollbar-thumb:hover { background:#475569; } ::-webkit-scrollbar-thumb:active { background:var(--text); }
+    @media(forced-colors:active) { :root { scrollbar-color:auto; } }
+  </style>
+
+</head>
+<body>
+  <h1>Pilot controller</h1>
+  <a href="http://localhost:3001/dashboard.html" target="_blank" rel="noopener">Open dashboard</a>
+  <p id="status" role="status" aria-live="polite">Connecting…</p>
+  <form id="pair-form" novalidate>
+    <h2>Connect the extension</h2>
+    <label for="pair-code">Dashboard pairing code</label>
+    <div class="inline"><input id="pair-code" type="password" autocomplete="off" aria-describedby="pair-help status"><button id="show-code" class="secondary" type="button" disabled aria-pressed="false">Show code</button></div>
+    <small id="pair-help">Copy the code from the dashboard. Pair again after restarting the backend or Chrome.</small>
+    <button type="submit">Pair extension</button>
+  </form>
+  <section id="controller" hidden>
+    <h2 id="controller-step">Choose a task</h2>
+    <div id="task-setup">
+      <label for="session-select">Session</label><div class="inline"><select id="session-select"></select><button id="refresh" class="secondary" type="button" disabled aria-label="Refresh sessions and challenges">Refresh</button></div>
+      <form id="task-form" novalidate>
+        <label for="block-select">Block</label>
+        <select id="block-select"><option value="A">A · Manual baseline</option><option value="B">B · AI-assisted</option><option value="C">C · Unassisted retention</option></select>
+        <label for="task-id">Challenge</label><select id="task-id"></select>
+        <label for="familiarity">Prior familiarity</label><select id="familiarity"><option value="new">New to me</option><option value="familiar">Seen or solved before</option></select>
+        <button id="start-task" type="submit">Start attempt</button>
+      </form>
+    </div>
+    <p id="active-summary">No active attempt.</p>
+    <p id="active-time" hidden></p>
+    <div id="active-actions" hidden>
+      <button id="verify-task" type="button" disabled hidden>Verify completion</button>
+      <button id="open-page" class="secondary" type="button" disabled hidden aria-describedby="navigation-help">Open relevant page</button><small id="navigation-help"></small>
+      <button id="toggle-ai" class="secondary" type="button" disabled hidden>Show / hide AI panel</button>
+    </div>
+    <details id="attempt-note-settings"><summary>Attempt notes <small>Include a reason if abandoning</small></summary><label for="attempt-notes">Attempt notes / abandonment reason</label><textarea style="resize: none" id="attempt-notes" maxlength="2000" aria-describedby="status"></textarea></details>
+    <button id="stop-task" class="danger" type="button" disabled hidden>Abandon attempt</button>
+  </section>
+  <p id="copy-sync-status" role="status" aria-live="polite" hidden></p>
+  <details id="troubleshooting"><summary>Advanced troubleshooting</summary><small>For facilitator use. Copy records retry automatically. Use these controls if syncing needs attention.</small><p id="queue-status" role="status"></p><button id="retry-events" class="secondary" type="button" disabled>Retry queued copy events</button><button id="export-queue" class="secondary" type="button" disabled>Export unsent copy events</button></details>
+  <script src="popup.js"></script>
+</body>
+</html>
